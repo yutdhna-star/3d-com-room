@@ -1,0 +1,6 @@
+{
+  "name": "BCN Chainat 3D Computer Lab",
+  "description": "ระบบจำลองห้องปฏิบัติการคอมพิวเตอร์ 3 มิติ และบันทึกการเข้าใช้งานสำหรับนักศึกษาพยาบาล วิทยาลัยพยาบาลบรมราชชนนี ชัยนาท",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

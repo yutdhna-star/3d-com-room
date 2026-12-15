@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Startup connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // --- Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'yutdhna@bcnchainat.ac.th' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStationId(id) {
+      return id is string && id.size() <= 32 && id.matches('^((stn-(0[1-9]|[1-4][0-9]|5[0-6]))|inst-01)$');
+    }
+
+    function isValidStudentCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 20 && code.matches('^[a-zA-Z0-9\\-]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidStudentProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'role', 'studentCode', 'fullName', 'yearLevel', 'academicGroup', 'email', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'role', 'studentCode', 'fullName', 'yearLevel', 'academicGroup', 'email', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == uid &&
+        (data.role == 'student' || data.role == 'instructor') &&
+        isValidStudentCode(data.studentCode) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.yearLevel is int && data.yearLevel >= 0 && data.yearLevel <= 4 &&
+        data.academicGroup is string && data.academicGroup.size() >= 1 && data.academicGroup.size() <= 40 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStation(data, stationId) {
+      return data.keys().hasAll([
+          'stationId', 'labId', 'stationNumber', 'row', 'seatInRow', 'side',
+          'status', 'occupiedByUid', 'occupiedByCode', 'occupiedByLabel', 'currentLogId', 'checkedInAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'stationId', 'labId', 'stationNumber', 'row', 'seatInRow', 'side',
+          'status', 'occupiedByUid', 'occupiedByCode', 'occupiedByLabel', 'currentLogId', 'checkedInAt', 'updatedAt'
+        ]) &&
+        isValidStationId(data.stationId) && data.stationId == stationId &&
+        data.labId is string && data.labId == 'bcn-comp-lab-1' &&
+        data.stationNumber is int && data.stationNumber >= 0 && data.stationNumber <= 56 &&
+        data.row is int && data.row >= 0 && data.row <= 7 &&
+        data.seatInRow is int && data.seatInRow >= 1 && data.seatInRow <= 8 &&
+        (data.side == 'left' || data.side == 'right' || data.side == 'podium') &&
+        (data.status == 'available' || data.status == 'occupied' || data.status == 'maintenance') &&
+        data.occupiedByUid is string && data.occupiedByUid.size() <= 128 &&
+        data.occupiedByCode is string && data.occupiedByCode.size() <= 20 &&
+        data.occupiedByLabel is string && data.occupiedByLabel.size() <= 80 &&
+        data.currentLogId is string && data.currentLogId.size() <= 128 &&
+        data.checkedInAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsageLogCommon(data, logId) {
+      return isValidId(data.logId) && data.logId == logId &&
+        isValidId(data.userId) &&
+        (!('role' in data) || data.role == 'student' || data.role == 'instructor') &&
+        isValidStudentCode(data.studentCode) &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 100 &&
+        data.yearLevel is int && data.yearLevel >= 0 && data.yearLevel <= 4 &&
+        isValidStationId(data.stationId) &&
+        data.stationNumber is int && data.stationNumber >= 0 && data.stationNumber <= 56 &&
+        data.row is int && data.row >= 0 && data.row <= 7 &&
+        data.seatInRow is int && data.seatInRow >= 1 && data.seatInRow <= 8 &&
+        data.purpose is string && data.purpose.size() >= 2 && data.purpose.size() <= 120 &&
+        (data.checkInMethod == 'qr_scan' || data.checkInMethod == 'kiosk_manual' || data.checkInMethod == 'class_batch') &&
+        (data.status == 'active' || data.status == 'completed') &&
+        data.checkInAt is timestamp &&
+        (!('checkOutAt' in data) || data.checkOutAt is timestamp) &&
+        data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 1440 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUsageLog(data, logId) {
+      return data.keys().hasAll([
+          'logId', 'userId', 'role', 'studentCode', 'studentName', 'yearLevel',
+          'stationId', 'stationNumber', 'row', 'seatInRow',
+          'purpose', 'checkInMethod', 'status', 'checkInAt', 'durationMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'logId', 'userId', 'role', 'studentCode', 'studentName', 'yearLevel',
+          'stationId', 'stationNumber', 'row', 'seatInRow',
+          'purpose', 'checkInMethod', 'status', 'checkInAt', 'checkOutAt', 'durationMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUsageLogCommon(data, logId);
+    }
+
+    function isValidLegacyUsageLogUpdate(data, prev, logId) {
+      return !('role' in prev) &&
+        data.keys().hasAll([
+          'logId', 'userId', 'studentCode', 'studentName', 'yearLevel',
+          'stationId', 'stationNumber', 'row', 'seatInRow',
+          'purpose', 'checkInMethod', 'status', 'checkInAt', 'durationMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'logId', 'userId', 'role', 'studentCode', 'studentName', 'yearLevel',
+          'stationId', 'stationNumber', 'row', 'seatInRow',
+          'purpose', 'checkInMethod', 'status', 'checkInAt', 'checkOutAt', 'durationMinutes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUsageLogCommon(data, logId);
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Students & Instructors (PII isolated to owner or admin)
+    match /students/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().email == request.auth.token.email &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin()) &&
+        isValidStudentProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['role', 'studentCode', 'fullName', 'yearLevel', 'academicGroup', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Stations (56 student stations + 1 instructor podium station)
+    match /stations/{stationId} {
+      allow get: if isSignedIn() && isValidStationId(stationId) && existing().labId == 'bcn-comp-lab-1';
+      allow list: if isSignedIn() && resource.data.labId == 'bcn-comp-lab-1';
+
+      allow create: if isVerified() && isValidStationId(stationId) && isValidStation(incoming(), stationId) && (
+        // Admin bulk station setup or full-class batch occupancy
+        (
+          isAdmin() &&
+          incoming().updatedAt == request.time &&
+          incoming().checkedInAt == request.time
+        ) ||
+        // First-time atomic check-in if station doc not yet created
+        (
+          incoming().status == 'occupied' &&
+          incoming().occupiedByUid == request.auth.uid &&
+          isValidId(incoming().currentLogId) &&
+          incoming().updatedAt == request.time &&
+          incoming().checkedInAt == request.time &&
+          existsAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)) &&
+          getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.userId == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.stationId == stationId &&
+          getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.status == 'active'
+        )
+      );
+
+      allow update: if isVerified() && isValidStationId(stationId) && isValidStation(incoming(), stationId) &&
+        incoming().stationId == existing().stationId &&
+        incoming().labId == existing().labId &&
+        incoming().stationNumber == existing().stationNumber &&
+        incoming().row == existing().row &&
+        incoming().seatInRow == existing().seatInRow &&
+        incoming().side == existing().side &&
+        incoming().updatedAt == request.time && (
+          // Action A: Admin status management (maintenance / force release / full-class fill)
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'occupiedByUid', 'occupiedByCode', 'occupiedByLabel', 'currentLogId', 'checkedInAt', 'updatedAt'
+            ])
+          ) ||
+          // Action B: Check-In (available -> occupied) with atomic UsageLog creation
+          (
+            existing().status == 'available' &&
+            incoming().status == 'occupied' &&
+            incoming().occupiedByUid == request.auth.uid &&
+            isValidId(incoming().currentLogId) &&
+            incoming().checkedInAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'occupiedByUid', 'occupiedByCode', 'occupiedByLabel', 'currentLogId', 'checkedInAt', 'updatedAt'
+            ]) &&
+            existsAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)) &&
+            getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.stationId == stationId &&
+            getAfter(/databases/$(database)/documents/usage_logs/$(incoming().currentLogId)).data.status == 'active'
+          ) ||
+          // Action C: Check-Out (occupied -> available) with atomic UsageLog completion
+          (
+            existing().status == 'occupied' &&
+            existing().occupiedByUid == request.auth.uid &&
+            incoming().status == 'available' &&
+            incoming().occupiedByUid == '' &&
+            incoming().occupiedByCode == '' &&
+            incoming().occupiedByLabel == '' &&
+            incoming().currentLogId == '' &&
+            incoming().checkedInAt == existing().checkedInAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'occupiedByUid', 'occupiedByCode', 'occupiedByLabel', 'currentLogId', 'updatedAt'
+            ]) &&
+            isValidId(existing().currentLogId) &&
+            getAfter(/databases/$(database)/documents/usage_logs/$(existing().currentLogId)).data.status == 'completed'
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 3. Usage Logs (PII & History isolated to owner or admin)
+    match /usage_logs/{logId} {
+      allow get: if isValidId(logId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerified() && isValidId(logId) && isValidUsageLog(incoming(), logId) &&
+        incoming().status == 'active' &&
+        !('checkOutAt' in incoming()) &&
+        incoming().durationMinutes == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().checkInAt == request.time && (
+          // Standard self check-in
+          (
+            incoming().userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.status == 'occupied' &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.currentLogId == logId &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.occupiedByUid == request.auth.uid
+          ) ||
+          // Admin full-class batch check-in
+          (
+            isAdmin() &&
+            incoming().userId == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.status == 'occupied' &&
+            getAfter(/databases/$(database)/documents/stations/$(incoming().stationId)).data.currentLogId == logId
+          )
+        );
+
+      allow update: if isVerified() && isValidId(logId) &&
+        (isValidUsageLog(incoming(), logId) || isValidLegacyUsageLogUpdate(incoming(), existing(), logId)) &&
+        incoming().logId == existing().logId &&
+        incoming().userId == existing().userId &&
+        incoming().stationId == existing().stationId &&
+        incoming().stationNumber == existing().stationNumber &&
+        incoming().row == existing().row &&
+        incoming().seatInRow == existing().seatInRow &&
+        incoming().checkInAt == existing().checkInAt &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Admin override / batch checkout
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkOutAt', 'durationMinutes', 'updatedAt'])
+          ) ||
+          // Student/Instructor Check-Out (active -> completed)
+          (
+            existing().status == 'active' &&
+            existing().userId == request.auth.uid &&
+            incoming().status == 'completed' &&
+            incoming().checkOutAt == request.time &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkOutAt', 'durationMinutes', 'updatedAt']) &&
+            getAfter(/databases/$(database)/documents/stations/$(existing().stationId)).data.status == 'available'
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 4. Admins (Read-only for verified self/admin; managed via console)
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow write: if false;
+    }
+  }
+}

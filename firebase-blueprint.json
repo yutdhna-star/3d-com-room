@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Registered nursing student or instructor profile at Boromarajonani College of Nursing Chainat.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Authentication user UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "instructor"],
+          "description": "Academic role inside the computer laboratory."
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9\\-]+$",
+          "description": "Student ID or Instructor staff code."
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Full name in Thai or English."
+        },
+        "yearLevel": {
+          "type": "integer",
+          "description": "Academic year level (1 to 4 for students, 0 for instructors)."
+        },
+        "academicGroup": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Class section, clinical group, or department."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Verified Google account email."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "studentCode", "fullName", "yearLevel", "academicGroup", "email", "createdAt", "updatedAt"]
+    },
+    "ComputerStation": {
+      "title": "ComputerStation",
+      "description": "Computer workstation inside BCN Chainat Computer Laboratory (56 student stations + 1 instructor podium station).",
+      "type": "object",
+      "properties": {
+        "stationId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^((stn-(0[1-9]|[1-4][0-9]|5[0-6]))|inst-01)$"
+        },
+        "labId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stationNumber": {
+          "type": "integer"
+        },
+        "row": {
+          "type": "integer"
+        },
+        "seatInRow": {
+          "type": "integer"
+        },
+        "side": {
+          "type": "string",
+          "enum": ["left", "right", "podium"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "occupied", "maintenance"]
+        },
+        "occupiedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "occupiedByCode": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "occupiedByLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "currentLogId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "checkedInAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["stationId", "labId", "stationNumber", "row", "seatInRow", "side", "status", "occupiedByUid", "occupiedByCode", "occupiedByLabel", "currentLogId", "checkedInAt", "updatedAt"]
+    },
+    "UsageLog": {
+      "title": "UsageLog",
+      "description": "Check-in and check-out usage history record for a nursing student or instructor session.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "instructor"]
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "yearLevel": {
+          "type": "integer"
+        },
+        "stationId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^((stn-(0[1-9]|[1-4][0-9]|5[0-6]))|inst-01)$"
+        },
+        "stationNumber": {
+          "type": "integer"
+        },
+        "row": {
+          "type": "integer"
+        },
+        "seatInRow": {
+          "type": "integer"
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "checkInMethod": {
+          "type": "string",
+          "enum": ["qr_scan", "kiosk_manual", "class_batch"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"]
+        },
+        "checkInAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "checkOutAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "durationMinutes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "userId", "role", "studentCode", "studentName", "yearLevel", "stationId", "stationNumber", "row", "seatInRow", "purpose", "checkInMethod", "status", "checkInAt", "durationMinutes", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized lab administrator record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/students/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student and instructor profile documents keyed by Firebase Auth UID."
+    },
+    "/stations/{stationId}": {
+      "schema": { "$ref": "#/entities/ComputerStation" },
+      "description": "56 student computer stations plus 1 instructor podium station in lab bcn-comp-lab-1."
+    },
+    "/usage_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UsageLog" },
+      "description": "Real-time and historical usage logs for students and instructors."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role records for lab staff."
+    }
+  }
+}
